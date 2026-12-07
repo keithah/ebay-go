@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +136,10 @@ func TestResponseErrors(t *testing.T) {
 		{"HTML instead of JSON", reply(200, "<html></html>"), ErrUnexpectedResponse},
 		{"missing modules", reply(200, `{"isSignin":true}`), ErrUnexpectedResponse},
 		{"missing isSignin", reply(200, `{"modules":{}}`), ErrUnexpectedResponse},
+		{"missing orders module", reply(200, `{"isSignin":true,"modules":{}}`), ErrUnexpectedResponse},
+		{"other modules only", reply(200, `{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"OTHER","data":{}}]}}`), ErrUnexpectedResponse},
+		{"renamed item cards", reply(200, strings.ReplaceAll(string(fixture(t, "list_page.json")), `"itemCards"`, `"cards"`)), ErrUnexpectedResponse},
+		{"order without item cards", reply(200, `{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"ALL_TRANSACTIONS","data":{"items":[{"_type":"PurchaseActivityCard"}]}}]}}`), ErrUnexpectedResponse},
 		{"unreadable date", reply(200, badDate), ErrUnexpectedResponse},
 		{"unreadable total", reply(200, badTotal), ErrUnexpectedResponse},
 	}
@@ -206,24 +209,19 @@ func TestCookieUpdatesArePersistedAndReused(t *testing.T) {
 		_, _ = w.Write(fixture(t, "list_empty.json"))
 	})
 	c.logger = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	// Another process adds a cookie after New; the merge must keep it.
-	other := Cookie{Name: "added", Value: "1", Domain: ".ebay.com", Path: "/"}
-	if err := SaveCookies(c.cookieFile, append(slices.Clone(c.cookies), other)); err != nil {
-		t.Fatal(err)
-	}
 	for range 2 {
 		if err := c.HealthCheck(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"s=" + secretValue, "s=rotated-fake; added=1"}; !reflect.DeepEqual(sent, want) {
+	if want := []string{"s=" + secretValue, "s=rotated-fake"}; !reflect.DeepEqual(sent, want) {
 		t.Errorf("sent %q, want %q", sent, want)
 	}
 	saved, err := LoadCookies(c.cookieFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []Cookie{{Name: "s", Value: "rotated-fake", Domain: ".ebay.com", Path: "/", Secure: true}, other}; !reflect.DeepEqual(saved, want) {
+	if want := []Cookie{{Name: "s", Value: "rotated-fake", Domain: ".ebay.com", Path: "/", Secure: true}}; !reflect.DeepEqual(saved, want) {
 		t.Errorf("saved %+v, want %+v", saved, want)
 	}
 	info, err := os.Stat(c.cookieFile)
@@ -232,6 +230,68 @@ func TestCookieUpdatesArePersistedAndReused(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), secretValue) || strings.Contains(logs.String(), "rotated-fake") {
 		t.Error("logs leak cookie values")
+	}
+}
+
+// A sign-in saved by another process while a request is in flight replaces the
+// client's session, and the old session's updates are dropped.
+func TestNewSignInIsNotOverwritten(t *testing.T) {
+	signIn := []Cookie{{Name: "s", Value: "new-fake", Domain: ".ebay.com", Path: "/"}}
+	var c *Client
+	var sent []string
+	c = newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Header.Get("Cookie"))
+		if len(sent) == 1 {
+			if err := SaveCookies(c.cookieFile, signIn); err != nil {
+				t.Error(err)
+			}
+			w.Header().Add("Set-Cookie", "s=old-rotated; Domain=.ebay.com; Path=/")
+		}
+		_, _ = w.Write(fixture(t, "list_empty.json"))
+	})
+	for range 2 {
+		if err := c.HealthCheck(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sent) != 2 || sent[1] != "s=new-fake" {
+		t.Errorf("second request did not use the new sign-in")
+	}
+	if saved, err := LoadCookies(c.cookieFile); err != nil || !reflect.DeepEqual(saved, signIn) {
+		t.Errorf("saved %+v, %v; want the new sign-in", saved, err)
+	}
+}
+
+// Responses to requests sent before the new sign-in was adopted are also old.
+func TestLateUpdatesOfReplacedSessionAreDropped(t *testing.T) {
+	c := newTestClient(t, func(http.ResponseWriter, *http.Request) {})
+	signIn := []Cookie{{Name: "s", Value: "new-fake", Domain: ".ebay.com", Path: "/"}}
+	if err := SaveCookies(c.cookieFile, signIn); err != nil {
+		t.Fatal(err)
+	}
+	old := []*http.Cookie{{Name: "s", Value: "old-rotated", Domain: ".ebay.com", Path: "/"}}
+	session := c.session
+	for range 2 {
+		c.saveCookieUpdates(old, wwwHost, listPath, session)
+	}
+	if saved, err := LoadCookies(c.cookieFile); err != nil || !reflect.DeepEqual(saved, signIn) {
+		t.Errorf("saved %+v, %v; want the new sign-in", saved, err)
+	}
+}
+
+func TestDeletedCookieFileIsNotRecreated(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Add("Set-Cookie", "s=rotated-fake; Domain=.ebay.com; Path=/")
+		_, _ = w.Write(fixture(t, "list_empty.json"))
+	})
+	if err := os.Remove(c.cookieFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HealthCheck(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(c.cookieFile); !os.IsNotExist(err) {
+		t.Errorf("cookie file exists again: %v", err)
 	}
 }
 
@@ -267,7 +327,7 @@ func listJSON(t *testing.T, hasNext bool, orders ...OrderSummary) []byte {
 		next["action"] = map[string]any{"URL": "https://www.ebay.com/example"}
 	}
 	data, err := json.Marshal(map[string]any{"isSignin": true, "modules": map[string]any{
-		"RIVER": []any{map[string]any{"data": map[string]any{"items": items, "pagination": map[string]any{"next": next}}}},
+		"RIVER": []any{map[string]any{"moduleLocator": "ALL_TRANSACTIONS", "data": map[string]any{"items": items, "pagination": map[string]any{"next": next}}}},
 	}})
 	if err != nil {
 		t.Fatal(err)

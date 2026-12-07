@@ -54,7 +54,8 @@ func LoadCookies(path string) ([]Cookie, error) {
 }
 
 // SaveCookies atomically replaces the cookie file at path. The file gets mode
-// 0600, and missing parent directories are created with mode 0700.
+// 0600, and missing parent directories are created with mode 0700. If path is a
+// symbolic link, the file it points to is replaced.
 func SaveCookies(path string, cookies []Cookie) error {
 	if len(cookies) == 0 {
 		return ErrEmptyCookieFile
@@ -62,6 +63,9 @@ func SaveCookies(path string, cookies []Cookie) error {
 	data, err := json.MarshalIndent(cookies, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode cookies: %w", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
 	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

@@ -42,9 +42,9 @@ var (
 	taxRowLabels      = []string{"tax", "sales tax"}
 )
 
-// GetOrder loads one order's detail page. It returns ErrUnexpectedResponse
-// rather than a partial order when a required value is missing or the amounts
-// do not add up.
+// GetOrder loads one order's detail page. Rather than a partial order, it
+// returns ErrUnexpectedResponse when a required value is missing and
+// ErrUnsupportedOrder when the amounts do not add up.
 func (c *Client) GetOrder(ctx context.Context, orderID string) (OrderDetail, error) {
 	if !orderIDPattern.MatchString(orderID) {
 		return OrderDetail{}, fmt.Errorf("ebay: invalid order ID %q", orderID)
@@ -126,6 +126,10 @@ type statusModule struct {
 
 func unexpected(reason string) error {
 	return fmt.Errorf("%w: %s", ErrUnexpectedResponse, reason)
+}
+
+func unsupported(reason string) error {
+	return fmt.Errorf("%w: %s", ErrUnsupportedOrder, reason)
 }
 
 // pageState decodes the modules embedded in the page. The decoder's errors can
@@ -287,7 +291,7 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 		return nil
 	}
 	if !sameAmount(o.ItemsSubtotal-o.Discount+o.Shipping+o.Tax, o.Charged()) {
-		return unexpected("order amounts do not add up to the amount charged")
+		return unsupported("order amounts do not add up to the amount charged")
 	}
 	return nil
 }
@@ -329,7 +333,7 @@ func (o *OrderDetail) readItems(shipment shipmentModule) error {
 			return nil
 		}
 	}
-	return unexpected("item prices do not add up to the items subtotal")
+	return unsupported("item prices do not add up to the items subtotal")
 }
 
 // lineItem converts a card, reading its price once as the line total and once
@@ -387,7 +391,7 @@ func (o *OrderDetail) amount(text, what string) (float64, error) {
 		o.Currency = currency
 	}
 	if currency != "" && currency != o.Currency {
-		return 0, unexpected("order mixes currencies")
+		return 0, unsupported("order mixes currencies")
 	}
 	return amount, nil
 }

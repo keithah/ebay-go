@@ -69,6 +69,7 @@ Match these with `errors.Is`:
 | `ErrDailyLimit` | The account's daily page cap was reached |
 | `ErrRateLimited` | HTTP 429 |
 | `ErrOrderNotFound` | The account has no such order |
+| `ErrUnsupportedOrder` | The order's amounts do not add up or mix currencies |
 | `ErrUnexpectedResponse` | The response shape changed |
 
 Any other HTTP status is an `*APIError`. Errors never contain cookie values or

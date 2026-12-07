@@ -145,3 +145,25 @@ func TestMergeCookies(t *testing.T) {
 		})
 	}
 }
+
+func TestSaveCookiesFollowsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target, link := filepath.Join(dir, "target.json"), filepath.Join(dir, "link.json")
+	first := []Cookie{{Name: "s", Value: "first-fake"}}
+	if err := SaveCookies(target, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("symlinks are not available")
+	}
+	second := []Cookie{{Name: "s", Value: "second-fake"}}
+	if err := SaveCookies(link, second); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadCookies(target); err != nil || got[0] != second[0] {
+		t.Errorf("target was not updated: %v", err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("link was replaced: %v", err)
+	}
+}

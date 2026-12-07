@@ -16,6 +16,9 @@ const (
 	listPath     = "/mye/myebay/ajax/v2/purchase/mp/get"
 	listQuery    = "modules=ALL_TRANSACTIONS&moduleId=122164&pg=purchase&mp=purchase-module-v2&type=v2"
 	listPageSize = 25
+	ordersModule = "ALL_TRANSACTIONS"
+	orderType    = "PurchaseActivityCard"
+	promoType    = "MyebayAjaxMerchCardModule"
 
 	orderDateLayout = "Jan 2, 2006"
 )
@@ -174,7 +177,8 @@ type listResponse struct {
 	IsSignin *bool `json:"isSignin"`
 	Modules  *struct {
 		River []struct {
-			Data struct {
+			Locator string `json:"moduleLocator"`
+			Data    struct {
 				Items      []listItem `json:"items"`
 				Pagination struct {
 					Next struct {
@@ -189,6 +193,7 @@ type listResponse struct {
 }
 
 type listItem struct {
+	Type             string     `json:"_type"`
 	ItemCards        []itemCard `json:"itemCards"`
 	PrimaryMessage   []textNode `json:"primaryMessage"`
 	SecondaryMessage []textNode `json:"secondaryMessage"`
@@ -241,11 +246,17 @@ func parseListPage(body []byte) (ListPage, error) {
 
 	var page ListPage
 	index := map[string]int{}
+	hasOrdersModule, unknownItems := false, false
 	for _, module := range resp.Modules.River {
+		hasOrdersModule = hasOrdersModule || module.Locator == ordersModule
 		cards := 0
 		for _, item := range module.Data.Items {
 			// Promotional modules sit among the orders and have no item cards.
 			if len(item.ItemCards) == 0 {
+				if item.Type == orderType {
+					return ListPage{}, fmt.Errorf("%w: order has no item cards", ErrUnexpectedResponse)
+				}
+				unknownItems = unknownItems || item.Type != promoType
 				continue
 			}
 			order, err := item.summary()
@@ -258,6 +269,10 @@ func parseListPage(body []byte) (ListPage, error) {
 		if cards >= listPageSize || (cards > 0 && module.Data.Pagination.Next.Action.URL != "") {
 			page.HasMore = true
 		}
+	}
+	// Without these checks, a changed page would look like an empty history.
+	if !hasOrdersModule || (len(page.Orders) == 0 && unknownItems) {
+		return ListPage{}, fmt.Errorf("%w: order list has no readable orders module", ErrUnexpectedResponse)
 	}
 	return page, nil
 }

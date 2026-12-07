@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +72,8 @@ type Client struct {
 
 	mu      sync.Mutex
 	cookies []Cookie
+	onFile  []Cookie // the cookie file's content when last read or written
+	session int      // counts sign-ins adopted from the cookie file
 }
 
 // New loads the cookie file and returns a ready client. It makes no requests;
@@ -108,6 +111,7 @@ func New(opts Options) (*Client, error) {
 		now:          time.Now,
 		pageDelay:    defaultPageDelay,
 		cookies:      cookies,
+		onFile:       cookies,
 	}
 	if opts.UserAgent != "" {
 		c.userAgent = opts.UserAgent
@@ -149,6 +153,7 @@ func (c *Client) get(ctx context.Context, baseURL, cookieHost, path, rawQuery, a
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	c.mu.Lock()
 	cookies := cookieHeader(c.cookies, cookieHost, path, c.now())
+	session := c.session
 	c.mu.Unlock()
 	if cookies != "" {
 		req.Header.Set("Cookie", cookies)
@@ -175,7 +180,7 @@ func (c *Client) get(ctx context.Context, baseURL, cookieHost, path, rawQuery, a
 		err = parse(body)
 	}
 	if !errors.Is(err, ErrAuthRequired) {
-		c.saveCookieUpdates(resp.Cookies(), cookieHost, path)
+		c.saveCookieUpdates(resp.Cookies(), cookieHost, path, session)
 	}
 	return err
 }
@@ -232,26 +237,31 @@ func isAuthRequiredJSON(body []byte) bool {
 }
 
 // saveCookieUpdates merges Set-Cookie headers into memory and the cookie file.
-// A failed write is logged, not returned: the data was already fetched.
-func (c *Client) saveCookieUpdates(updates []*http.Cookie, host, path string) {
-	if len(updates) == 0 {
-		return
-	}
+// session is the client's session when the request was sent. If another process
+// has changed the file since, for example with a new sign-in, the client adopts
+// the file and drops the updates, which belong to the replaced session. A failed
+// write is logged, not returned: the data was already fetched.
+func (c *Client) saveCookieUpdates(updates []*http.Cookie, host, path string, session int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now := c.now()
-	// Merge into the file's current content so that a sign-in saved by another
-	// process since New is not overwritten with the older session.
 	current, err := LoadCookies(c.cookieFile)
-	if err != nil {
-		current = c.cookies
+	if err == nil && !slices.Equal(current, c.onFile) {
+		c.cookies, c.onFile = current, current
+		c.session++
 	}
-	merged, changed := mergeCookies(current, updates, host, path, now)
+	if session != c.session {
+		return
+	}
+	merged, changed := mergeCookies(c.cookies, updates, host, path, c.now())
 	c.cookies = merged
-	if !changed {
+	// A missing or unreadable file is left alone: the user may have deleted it
+	// to sign out.
+	if !changed || err != nil {
 		return
 	}
 	if err := SaveCookies(c.cookieFile, merged); err != nil {
 		c.logger.Warn("Could not save updated eBay cookies", "error", err)
+		return
 	}
+	c.onFile = merged
 }

@@ -171,15 +171,15 @@ func TestGetOrderErrors(t *testing.T) {
 		{"missing order total", 200, edit(t, qty, `"Order total"`, `"Sum"`), ErrUnexpectedResponse},
 		{"unreadable order total", 200, edit(t, qty, `"$69.00"`, `"TBD"`), ErrUnexpectedResponse},
 		{"unreadable shipping", 200, edit(t, qty, `"$4.50"`, `"Calculated"`), ErrUnexpectedResponse},
-		{"missing tax", 200, edit(t, qty, `"Tax*"`, `"Mystery"`), ErrUnexpectedResponse},
+		{"missing tax", 200, edit(t, qty, `"Tax*"`, `"Mystery"`), ErrUnsupportedOrder},
 		{"unreadable item price", 200, edit(t, qty, `"$60.00"`, `"--"`), ErrUnexpectedResponse},
 		{"unreadable quantity", 200, edit(t, qty, "Quantity 3", "Quantity many"), ErrUnexpectedResponse},
 		{"zero quantity", 200, edit(t, qty, "Quantity 3", "Quantity 0"), ErrUnexpectedResponse},
 		{"no items", 200, edit(t, qty, "Example Gadget", " "), ErrUnexpectedResponse},
-		{"items do not match subtotal", 200, edit(t, "order_two_items.html", "00-00000-00004", id, `"$20.00"`, `"$19.00"`), ErrUnexpectedResponse},
-		{"mixed currencies", 200, edit(t, qty, `"$4.50"`, `"C $4.50"`), ErrUnexpectedResponse},
-		{"refunded without amount paid", 200, edit(t, "order_refunded.html", "00-00000-00003", id, "Amount paid", "Note"), ErrUnexpectedResponse},
-		{"canceled and refunded without amount paid", 200, edit(t, "order_refunded.html", "00-00000-00003", id, "Amount paid", "Note", "You got a refund!", "This order was canceled."), ErrUnexpectedResponse},
+		{"items do not match subtotal", 200, edit(t, "order_two_items.html", "00-00000-00004", id, `"$20.00"`, `"$19.00"`), ErrUnsupportedOrder},
+		{"mixed currencies", 200, edit(t, qty, `"$4.50"`, `"C $4.50"`), ErrUnsupportedOrder},
+		{"refunded without amount paid", 200, edit(t, "order_refunded.html", "00-00000-00003", id, "Amount paid", "Note"), ErrUnsupportedOrder},
+		{"canceled and refunded without amount paid", 200, edit(t, "order_refunded.html", "00-00000-00003", id, "Amount paid", "Note", "You got a refund!", "This order was canceled."), ErrUnsupportedOrder},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

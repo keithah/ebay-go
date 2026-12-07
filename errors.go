@@ -25,6 +25,11 @@ var (
 	// ErrOrderNotFound means eBay has no such order for the signed-in account.
 	ErrOrderNotFound = errors.New("ebay: order not found")
 
+	// ErrUnsupportedOrder means the order page was readable but its amounts do
+	// not add up or mix currencies, for example because of a payment row that
+	// this package does not know. If it affects every order, the page changed.
+	ErrUnsupportedOrder = errors.New("ebay: unsupported order")
+
 	// ErrUnexpectedResponse means eBay answered successfully but the content
 	// did not have the expected shape, usually because the page changed.
 	ErrUnexpectedResponse = errors.New("ebay: unexpected response")
