@@ -116,7 +116,6 @@ func TestResponseErrors(t *testing.T) {
 	}
 	authJSON := string(fixture(t, "auth_required.json"))
 	badDate := strings.ReplaceAll(string(fixture(t, "list_page.json")), "Mar 09, 2031", "soon")
-	badTotal := strings.ReplaceAll(string(fixture(t, "list_page.json")), "US $1,250.75", "TBD")
 	tests := []struct {
 		name    string
 		handler http.HandlerFunc
@@ -129,6 +128,7 @@ func TestResponseErrors(t *testing.T) {
 		{"signin redirect", redirect("https://signin.ebay.com/ws/eBayISAPI.dll?ru=https%3A%2F%2Fwww.ebay.com%2Fsplashui%2Fcaptcha"), ErrAuthRequired},
 		{"relative signin redirect", redirect("/signin/?x=1"), ErrAuthRequired},
 		{"captcha redirect", redirect("https://www.ebay.com/splashui/captcha?ru=https%3A%2F%2Fsignin.ebay.com"), ErrCaptcha},
+		{"other bot check redirect", redirect("https://www.ebay.com/splashui/challenge"), ErrCaptcha},
 		{"captcha page", reply(200, `<html><form action="/splashui/captcha"></form></html>`), ErrCaptcha},
 		{"captcha page with 403", reply(403, `<html><form action="/splashui/captcha"></form></html>`), ErrCaptcha},
 		{"limitexceeded redirect", redirect("https://pages.ebay.com/limitexceeded.html"), ErrDailyLimit},
@@ -142,7 +142,6 @@ func TestResponseErrors(t *testing.T) {
 		{"renamed items", reply(200, strings.ReplaceAll(string(fixture(t, "list_page.json")), `"items"`, `"entries"`)), ErrUnexpectedResponse},
 		{"order without item cards", reply(200, `{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"ALL_TRANSACTIONS","data":{"items":[{"_type":"PurchaseActivityCard"}]}}]}}`), ErrUnexpectedResponse},
 		{"unreadable date", reply(200, badDate), ErrUnexpectedResponse},
-		{"unreadable total", reply(200, badTotal), ErrUnexpectedResponse},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -474,5 +473,19 @@ func TestUnknownEntryWithoutOrdersIsEmptyPage(t *testing.T) {
 	page, err := c.ListOrders(context.Background(), ListOptions{})
 	if err != nil || len(page.Orders) != 0 {
 		t.Errorf("got %d orders, %v; want an empty page", len(page.Orders), err)
+	}
+}
+
+// One odd total must not make the rest of the purchase history unreadable.
+func TestUnreadableListTotalIsLeftEmpty(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.ReplaceAll(string(fixture(t, "list_page.json")), "US $1,250.75", "HK $1,250.75")))
+	})
+	page, err := c.ListOrders(context.Background(), ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Orders) != 3 || page.Orders[0].Total != 0 || page.Orders[0].Currency != "" || page.Orders[2].Total != 12.5 {
+		t.Errorf("got %+v", page.Orders)
 	}
 }

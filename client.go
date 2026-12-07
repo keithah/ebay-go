@@ -216,7 +216,7 @@ func classifyRedirect(resp *http.Response) error {
 	}
 	host, path := strings.ToLower(loc.Hostname()), strings.ToLower(loc.Path)
 	switch {
-	case strings.HasPrefix(path, captchaPath):
+	case strings.HasPrefix(path, "/splashui/"):
 		return ErrCaptcha
 	case strings.HasPrefix(path, "/limitexceeded"):
 		return ErrDailyLimit
