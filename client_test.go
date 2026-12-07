@@ -139,6 +139,7 @@ func TestResponseErrors(t *testing.T) {
 		{"missing orders module", reply(200, `{"isSignin":true,"modules":{}}`), ErrUnexpectedResponse},
 		{"other modules only", reply(200, `{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"OTHER","data":{}}]}}`), ErrUnexpectedResponse},
 		{"renamed item cards", reply(200, strings.ReplaceAll(string(fixture(t, "list_page.json")), `"itemCards"`, `"cards"`)), ErrUnexpectedResponse},
+		{"renamed items", reply(200, strings.ReplaceAll(string(fixture(t, "list_page.json")), `"items"`, `"entries"`)), ErrUnexpectedResponse},
 		{"order without item cards", reply(200, `{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"ALL_TRANSACTIONS","data":{"items":[{"_type":"PurchaseActivityCard"}]}}]}}`), ErrUnexpectedResponse},
 		{"unreadable date", reply(200, badDate), ErrUnexpectedResponse},
 		{"unreadable total", reply(200, badTotal), ErrUnexpectedResponse},
@@ -462,5 +463,16 @@ func TestParseMoney(t *testing.T) {
 		if amount != tt.amount || currency != tt.currency || ok != tt.ok {
 			t.Errorf("parseMoney(%q) = %v %q %v", tt.in, amount, currency, ok)
 		}
+	}
+}
+
+// An unknown entry, such as a notice that there are no purchases, is no error.
+func TestUnknownEntryWithoutOrdersIsEmptyPage(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"isSignin":true,"modules":{"RIVER":[{"moduleLocator":"ALL_TRANSACTIONS","data":{"items":[{"_type":"EmptyNotice"}]}}]}}`))
+	})
+	page, err := c.ListOrders(context.Background(), ListOptions{})
+	if err != nil || len(page.Orders) != 0 {
+		t.Errorf("got %d orders, %v; want an empty page", len(page.Orders), err)
 	}
 }

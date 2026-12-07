@@ -18,10 +18,12 @@ const (
 	listPageSize = 25
 	ordersModule = "ALL_TRANSACTIONS"
 	orderType    = "PurchaseActivityCard"
-	promoType    = "MyebayAjaxMerchCardModule"
 
 	orderDateLayout = "Jan 2, 2006"
 )
+
+// orderNumber finds an eBay order number anywhere in a response.
+var orderNumber = regexp.MustCompile(`\b\d{2}-\d{5}-\d{5}\b`)
 
 var filterPattern = regexp.MustCompile(`^[A-Z0-9_]+$`)
 
@@ -246,7 +248,7 @@ func parseListPage(body []byte) (ListPage, error) {
 
 	var page ListPage
 	index := map[string]int{}
-	hasOrdersModule, unknownItems := false, false
+	hasOrdersModule := false
 	for _, module := range resp.Modules.River {
 		hasOrdersModule = hasOrdersModule || module.Locator == ordersModule
 		cards := 0
@@ -256,7 +258,6 @@ func parseListPage(body []byte) (ListPage, error) {
 				if item.Type == orderType {
 					return ListPage{}, fmt.Errorf("%w: order has no item cards", ErrUnexpectedResponse)
 				}
-				unknownItems = unknownItems || item.Type != promoType
 				continue
 			}
 			order, err := item.summary()
@@ -271,8 +272,11 @@ func parseListPage(body []byte) (ListPage, error) {
 		}
 	}
 	// Without these checks, a changed page would look like an empty history.
-	if !hasOrdersModule || (len(page.Orders) == 0 && unknownItems) {
-		return ListPage{}, fmt.Errorf("%w: order list has no readable orders module", ErrUnexpectedResponse)
+	if !hasOrdersModule {
+		return ListPage{}, fmt.Errorf("%w: order list has no orders module", ErrUnexpectedResponse)
+	}
+	if len(page.Orders) == 0 && orderNumber.Match(body) {
+		return ListPage{}, fmt.Errorf("%w: order list has orders that cannot be read", ErrUnexpectedResponse)
 	}
 	return page, nil
 }
