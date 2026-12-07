@@ -3,6 +3,7 @@ package ebay
 import (
 	"errors"
 	"fmt"
+	"net/http"
 )
 
 // Sentinel errors. Match them with errors.Is. No error produced by this
@@ -21,6 +22,10 @@ var (
 
 	// ErrRateLimited means eBay returned HTTP 429.
 	ErrRateLimited = errors.New("ebay: rate limited; wait before trying again")
+
+	// ErrInvalidOrderID means that GetOrder was called with something that is not
+	// an eBay order number. No request was made.
+	ErrInvalidOrderID = errors.New("ebay: invalid order ID")
 
 	// ErrOrderNotFound means eBay has no such order for the signed-in account.
 	ErrOrderNotFound = errors.New("ebay: order not found")
@@ -48,4 +53,23 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("ebay: unexpected HTTP status %d", e.StatusCode)
+}
+
+// IsOrderError reports whether an error from GetOrder concerns only that order,
+// so that other orders may still load. Every other failure, such as an expired
+// sign-in or a network outage, would also affect the next order.
+//
+// Many ErrUnexpectedResponse errors in a row mean instead that eBay blocks the
+// session or changed its pages.
+func IsOrderError(err error) bool {
+	for _, orderErr := range []error{ErrInvalidOrderID, ErrOrderNotFound, ErrUnsupportedOrder, ErrUnexpectedResponse} {
+		if errors.Is(err, orderErr) {
+			return true
+		}
+	}
+	// A 403 or an unknown redirect means that eBay blocks the session, not the
+	// order.
+	var apiErr *APIError
+	return errors.As(err, &apiErr) &&
+		apiErr.StatusCode >= 400 && apiErr.StatusCode < 500 && apiErr.StatusCode != http.StatusForbidden
 }

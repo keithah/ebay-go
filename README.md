@@ -3,6 +3,34 @@
 Go client for reading your own eBay purchase history. It uses the same
 endpoints as eBay's Purchases page and only the Go standard library.
 
+It covers purchases, not sales. It does not use eBay's official Order API,
+which needs a developer account and does not return the title of every item.
+
+## Sign in
+
+Package `signin` opens an installed browser, waits for the user to sign in to
+eBay by hand, and saves the cookies that the client needs:
+
+```go
+import "github.com/keithah/ebay-go/signin"
+
+// Lets Run close the browser and clean up after Ctrl-C.
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+defer stop()
+err := signin.Run(ctx, signin.Options{Out: os.Stdout})
+```
+
+- It works on macOS and Linux with Google Chrome, Microsoft Edge or Chromium.
+  On Windows, [create the cookie file by hand](#cookie-file).
+- The browser uses its own profile, by default `~/.ebay-api/browser-profile`.
+  A browser from a Linux Snap uses `~/snap/<name>/common/ebay-go-profile`.
+- The user signs in on eBay's own page. The package never handles the password.
+- It checks the new cookies with a request to eBay and only then replaces the
+  cookie file. It gives up after 10 minutes.
+
+Run it again when a call returns `ErrAuthRequired`. How long a sign-in lasts is
+not known.
+
 ## Usage
 
 ```go
@@ -28,7 +56,14 @@ order, err := client.GetOrder(ctx, orders[0].ID)
 ```
 
 `GetOrder` returns an error when a required amount is missing or the amounts do
-not add up. Each call loads one page, and eBay caps those per account per day.
+not add up. If `IsOrderError(err)` is true, the failure concerns only that
+order and you can continue with the next one. Several unexpected responses in a
+row mean instead that eBay blocks the session or changed its pages.
+
+Each `GetOrder` call loads one page, and eBay caps those per account per day.
+Another project reported a limit of a few hundred, which is not verified here.
+`GetOrder` neither pauses nor retries, so wait between calls, for example two
+seconds.
 
 ## Cookie file
 
@@ -50,13 +85,17 @@ is a JSON array:
 ]
 ```
 
-`expires` is in Unix seconds; 0 or a negative number marks a session cookie.
-Include session cookies, because eBay's sign-in depends on them.
+- `name` and `value` are required. Copy the value exactly.
+- `domain` defaults to `.ebay.com`, and `path` to `/`.
+- `expires` is in Unix seconds; 0 or a negative number marks a session cookie.
+  Include session cookies, because eBay's sign-in depends on them.
+- Include `HttpOnly` cookies. `document.cookie` does not show them, but the
+  browser's developer tools list them under **Application > Cookies**.
 
-Use `SaveCookies` to write the file. It replaces the file atomically with mode
+Use `SaveCookies` to write the file from Go. It replaces the file atomically with mode
 0600 and creates a missing directory with mode 0700. The client also saves the
-cookie updates that eBay sends. Treat the file like a password: anyone who has
-it can use your eBay session.
+cookie updates that eBay sends. Treat the file and the browser profile of
+`signin` like a password: anyone who has either can use your eBay session.
 
 ## Errors
 
@@ -68,6 +107,7 @@ Match these with `errors.Is`:
 | `ErrCaptcha` | eBay wants a bot check completed in a browser |
 | `ErrDailyLimit` | The account's daily page cap was reached |
 | `ErrRateLimited` | HTTP 429 |
+| `ErrInvalidOrderID` | Not an eBay order number; no request was made |
 | `ErrOrderNotFound` | The account has no such order |
 | `ErrUnsupportedOrder` | The order's amounts do not add up, mix currencies or use an unknown foreign format |
 | `ErrUnexpectedResponse` | The response shape changed |
@@ -85,14 +125,15 @@ orders paid in US dollars.
 - **Orders paid in other currencies** have not been verified with a real
   charge. Amounts such as `EUR 12.34` and `C $12.34` are parsed, but this is
   tested almost entirely with made-up data. Compare the amounts with the order
-  page before you rely on them.
+  page before you rely on them. Amounts such as `1.234,56 €` are not supported.
 
 ## Caveats
 
 This is an unofficial client and is not affiliated with eBay. The endpoints can
 change at any time. eBay's robots.txt prohibits automated access without
-permission. The client is meant for personal, low-volume use with your own
-account; you are responsible for complying with eBay's terms.
+permission, and eBay could challenge or restrict your account. The client is
+meant for personal, low-volume use with your own account; you are responsible
+for complying with eBay's terms.
 
 ## License
 

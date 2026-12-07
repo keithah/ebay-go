@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -44,12 +45,22 @@ var (
 	taxRowLabels      = []string{"tax", "sales tax"}
 )
 
+// ValidOrderID reports whether id has the form of an eBay order number, such as
+// 12-34567-89012. GetOrder makes no request for any other ID.
+func ValidOrderID(id string) bool { return orderIDPattern.MatchString(id) }
+
+// OrderURL returns the address of an order's page, for use in a browser that is
+// signed in to the same account.
+func OrderURL(id string) string {
+	return DefaultOrderBaseURL + orderPath + "?orderId=" + url.QueryEscape(id)
+}
+
 // GetOrder loads one order's detail page. Rather than a partial order, it
 // returns ErrUnexpectedResponse when a required value is missing and
 // ErrUnsupportedOrder when the amounts do not add up.
 func (c *Client) GetOrder(ctx context.Context, orderID string) (OrderDetail, error) {
-	if !orderIDPattern.MatchString(orderID) {
-		return OrderDetail{}, fmt.Errorf("ebay: invalid order ID %q", orderID)
+	if !ValidOrderID(orderID) {
+		return OrderDetail{}, fmt.Errorf("%w %q", ErrInvalidOrderID, orderID)
 	}
 	var out OrderDetail
 	err := c.get(ctx, c.orderBaseURL, orderHost, orderPath, "orderId="+orderID, "text/html", func(body []byte) error {

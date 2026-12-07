@@ -1,6 +1,9 @@
 package ebay
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Filter words accepted by ListOptions.Filter.
 const (
@@ -38,6 +41,17 @@ type OrderSummary struct {
 	// Status is eBay's own wording, e.g. "Delivered", "Refunded", "Canceled".
 	Status string
 	Items  []SummaryItem
+}
+
+// Canceled reports whether Status says that the whole order was canceled. Other
+// statuses, such as "Cancellation requested", may belong to a charged order.
+func (o OrderSummary) Canceled() bool {
+	switch strings.ToLower(strings.TrimSpace(o.Status)) {
+	case "canceled", "cancelled", "order canceled", "order cancelled":
+		return true
+	default:
+		return false
+	}
 }
 
 // SummaryItem is one purchased listing within an order.
