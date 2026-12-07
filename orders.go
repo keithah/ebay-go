@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -249,6 +250,7 @@ func parseListPage(body []byte) (ListPage, error) {
 	var page ListPage
 	index := map[string]int{}
 	hasOrdersModule := false
+	refundOnly := 0
 	for _, module := range resp.Modules.River {
 		hasOrdersModule = hasOrdersModule || module.Locator == ordersModule
 		cards := 0
@@ -261,6 +263,11 @@ func parseListPage(body []byte) (ListPage, error) {
 				continue
 			}
 			order, err := item.summary()
+			if errors.Is(err, errRefundOnly) {
+				cards++
+				refundOnly++
+				continue
+			}
 			if err != nil {
 				return ListPage{}, err
 			}
@@ -275,11 +282,16 @@ func parseListPage(body []byte) (ListPage, error) {
 	if !hasOrdersModule {
 		return ListPage{}, fmt.Errorf("%w: order list has no orders module", ErrUnexpectedResponse)
 	}
-	if len(page.Orders) == 0 && orderNumber.Match(body) {
+	if len(page.Orders) == 0 && refundOnly == 0 && orderNumber.Match(body) {
 		return ListPage{}, fmt.Errorf("%w: order list has orders that cannot be read", ErrUnexpectedResponse)
 	}
 	return page, nil
 }
+
+// errRefundOnly marks a card that shows a refund date but no order date. eBay
+// shows such cards for fully refunded orders in older years. Without the order
+// date the order cannot be placed in a range, so the card is left out.
+var errRefundOnly = errors.New("order card shows only a refund date")
 
 // summary converts one card. A missing ID, date or total is an error rather
 // than a zero value, because a wrong amount would be worse than a failed sync.
@@ -296,7 +308,11 @@ func (it listItem) summary() (OrderSummary, error) {
 		o.Status = it.PrimaryMessage[0].String()
 	}
 
-	date, err := time.Parse(orderDateLayout, labeledText(it.SecondaryMessage, "order date"))
+	orderDate := labeledText(it.SecondaryMessage, "order date")
+	if orderDate == "" && labeledText(it.SecondaryMessage, "refund date") != "" {
+		return OrderSummary{}, errRefundOnly
+	}
+	date, err := time.Parse(orderDateLayout, orderDate)
 	if err != nil {
 		return OrderSummary{}, fmt.Errorf("%w: order %s has no readable order date", ErrUnexpectedResponse, o.ID)
 	}

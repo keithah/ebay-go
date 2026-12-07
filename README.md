@@ -47,6 +47,10 @@ orders, err := client.ListRange(ctx, time.Now().AddDate(0, 0, -30), time.Now())
 `ListOrders` fetches a single page. `ListRange` picks the year filters, walks
 the pages and removes duplicates.
 
+In older years, eBay can list a fully refunded order with its refund date
+instead of its order date. Such an order is left out of the list, because it
+cannot be placed in a date range.
+
 eBay lists a total of 0 for a fully refunded or canceled order, so
 `OrderSummary.Total` is not always the amount originally charged. `GetOrder`
 loads an order's detail page, and `OrderDetail.Charged()` returns that amount:

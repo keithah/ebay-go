@@ -495,3 +495,39 @@ func TestUnreadableListTotalIsLeftEmpty(t *testing.T) {
 		t.Errorf("got %+v", page.Orders)
 	}
 }
+
+// A fully refunded order can show only its refund date in the list. eBay shows
+// such a card in older years. It is left out instead of failing the page.
+func TestRefundOnlyCardIsLeftOut(t *testing.T) {
+	body := string(fixture(t, "list_page.json"))
+	first := strings.Index(body, `"Order date:"`)
+	second := first + 1 + strings.Index(body[first+1:], `"Order date:"`)
+	refundOnly := body[:second] + `"Refund date:"` + body[second+len(`"Order date:"`):]
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(refundOnly)) })
+	page, err := c.ListOrders(context.Background(), ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, o := range page.Orders {
+		ids = append(ids, o.ID)
+	}
+	if !reflect.DeepEqual(ids, []string{"00-00000-00001", "00-00000-00003"}) || !page.HasMore {
+		t.Errorf("got ids %v, HasMore %v", ids, page.HasMore)
+	}
+
+	// A page of nothing but such cards is not an error either.
+	allRefundOnly := strings.ReplaceAll(body, `"Order date:"`, `"Refund date:"`)
+	c = newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(allRefundOnly)) })
+	page, err = c.ListOrders(context.Background(), ListOptions{})
+	if err != nil || len(page.Orders) != 0 {
+		t.Errorf("got %+v, %v", page, err)
+	}
+
+	// A card with neither date is still an error.
+	noDate := strings.ReplaceAll(body, `"Order date:"`, `"Some date:"`)
+	c = newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(noDate)) })
+	if _, err = c.ListOrders(context.Background(), ListOptions{}); !errors.Is(err, ErrUnexpectedResponse) {
+		t.Errorf("err = %v, want ErrUnexpectedResponse", err)
+	}
+}
