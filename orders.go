@@ -302,9 +302,10 @@ func (it listItem) summary() (OrderSummary, error) {
 	}
 	o.OrderDate = date
 
-	var ok bool
-	if o.Total, o.Currency, ok = parseMoney(labeledText(it.SecondaryMessage, "order total")); !ok {
-		return OrderSummary{}, fmt.Errorf("%w: order %s has no readable order total", ErrUnexpectedResponse, o.ID)
+	// An unreadable total, such as one in an unknown currency, stays empty so
+	// that one order does not block the whole list.
+	if total, currency, ok := parseMoney(labeledText(it.SecondaryMessage, "order total")); ok {
+		o.Total, o.Currency = total, currency
 	}
 
 	for _, card := range it.ItemCards {

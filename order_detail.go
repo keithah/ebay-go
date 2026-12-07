@@ -241,6 +241,7 @@ func (o *OrderDetail) readNotes(modules map[string]json.RawMessage) {
 // catches a renamed or unknown row that would otherwise count as zero.
 func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 	var hasSubtotal, hasTotal bool
+	var shippingDiscount float64
 	for _, section := range append(slices.Clone(payment.PaymentLineItems), payment.OrderTotal) {
 		for _, row := range section.DataItems {
 			label := row.label()
@@ -253,7 +254,11 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 				dst, hasSubtotal = &o.ItemsSubtotal, true
 			case slices.ContainsFunc(discountRowWords, func(w string) bool { return strings.Contains(label, w) }):
 				// The label can hold a coupon code, so errors do not quote it.
-				label, dst = "discount", &o.Discount
+				dst = &o.Discount
+				if strings.Contains(label, "shipping") {
+					dst = &shippingDiscount
+				}
+				label = "discount"
 			case slices.Contains(shippingRowLabels, label):
 				dst = &o.Shipping
 			case slices.Contains(taxRowLabels, label):
@@ -274,7 +279,7 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 			if err != nil {
 				return err
 			}
-			if dst == &o.Discount || dst == &o.TotalRefunded {
+			if dst == &o.Discount || dst == &shippingDiscount || dst == &o.TotalRefunded {
 				amount = math.Abs(amount)
 			} else if amount < 0 {
 				return unexpected("order has a negative " + label)
@@ -282,6 +287,11 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 			*dst = roundCents(*dst + amount)
 		}
 	}
+	// Any part of a shipping discount above the shipping cost lowers the items.
+	offShipping := min(shippingDiscount, o.Shipping)
+	o.Shipping = roundCents(o.Shipping - offShipping)
+	o.Discount = roundCents(o.Discount + shippingDiscount - offShipping)
+
 	if !hasSubtotal || !hasTotal {
 		return unexpected("order has no items subtotal or no order total")
 	}

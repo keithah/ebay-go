@@ -31,7 +31,7 @@ type OrderSummary struct {
 	OrderDate time.Time
 	// Total is the order total shown in the list. eBay shows 0 once an order is
 	// fully refunded or canceled; the original charge is only on the order's
-	// detail page.
+	// detail page. If the total cannot be read, Total is 0 and Currency is empty.
 	Total    float64
 	Currency string
 	Seller   string
@@ -61,7 +61,7 @@ type OrderDetail struct {
 
 	ItemsSubtotal float64
 	Discount      float64
-	Shipping      float64
+	Shipping      float64 // net of shipping discounts
 	Tax           float64
 	// OrderTotal is net of refunds, so it is 0 for a fully refunded order.
 	OrderTotal float64
