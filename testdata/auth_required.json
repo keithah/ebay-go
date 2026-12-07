@@ -1,0 +1,5 @@
+{
+  "error": "auth_required",
+  "reason_code": "invalid_session",
+  "signin_url": "https://signin.ebay.com/example"
+}

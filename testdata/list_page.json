@@ -1,0 +1,597 @@
+{
+  "isSignin": true,
+  "locality": {},
+  "configs": {},
+  "CSRFtokens": {},
+  "appmeta": {},
+  "modules": {
+    "pageType": "purchase",
+    "LEFT": [],
+    "TOP": [],
+    "RIVER": [
+      {
+        "_type": "ModulePosition",
+        "region": "RIVER",
+        "moduleLocator": "ALL_TRANSACTIONS",
+        "data": {
+          "_type": "Module",
+          "pagination": {
+            "next": {
+              "_type": "Action",
+              "text": "Next",
+              "action": {
+                "_type": "Action",
+                "type": "NAV",
+                "URL": "https://www.ebay.com/example?page=2"
+              }
+            },
+            "pages": [],
+            "itemsPerPage": null
+          },
+          "items": [
+            {
+              "_type": "PurchaseActivityCard",
+              "heading": {
+                "_type": "TextualDisplay",
+                "textSpans": [
+                  {
+                    "_type": "TextSpan",
+                    "text": "Example Widget, Blue"
+                  }
+                ]
+              },
+              "itemCards": [
+                {
+                  "_type": "ItemCard",
+                  "listingId": "100000000001",
+                  "title": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      null,
+                      {
+                        "_type": "TextSpan",
+                        "text": "Example Widget, Blue"
+                      }
+                    ]
+                  },
+                  "additionalPrice": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      {
+                        "_type": "TextSpan",
+                        "text": "US $1,234.50"
+                      }
+                    ],
+                    "value": {
+                      "value": 1234.5,
+                      "currency": "USD"
+                    }
+                  },
+                  "__myb": {
+                    "orderId": "00-00000-00001",
+                    "addEditNote": {
+                      "_type": "TextualDisplay",
+                      "textSpans": [
+                        null
+                      ]
+                    },
+                    "sellerInfo": [
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "Sold by: "
+                          }
+                        ]
+                      },
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "example_seller_a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "primaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Delivered"
+                    }
+                  ]
+                }
+              ],
+              "secondaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order date:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Mar 09, 2031"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order total:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "US $1,250.75"
+                    },
+                    null,
+                    {
+                      "_type": "TextSpan",
+                      "text": "(example note)"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order number:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "00-00000-00001"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "_type": "PurchaseActivityCard",
+              "heading": {
+                "_type": "TextualDisplay",
+                "textSpans": [
+                  {
+                    "_type": "TextSpan",
+                    "text": "Example Gadget"
+                  }
+                ]
+              },
+              "itemCards": [
+                {
+                  "_type": "ItemCard",
+                  "listingId": "100000000002",
+                  "title": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      null,
+                      {
+                        "_type": "TextSpan",
+                        "text": "Example Gadget"
+                      }
+                    ]
+                  },
+                  "additionalPrice": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      {
+                        "_type": "TextSpan",
+                        "text": "US $20.00"
+                      }
+                    ],
+                    "value": {
+                      "value": 20.0,
+                      "currency": "USD"
+                    }
+                  },
+                  "__myb": {
+                    "orderId": "00-00000-00002",
+                    "addEditNote": {
+                      "_type": "TextualDisplay",
+                      "textSpans": [
+                        null
+                      ]
+                    },
+                    "sellerInfo": [
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "Sold by: "
+                          }
+                        ]
+                      },
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "example_seller_b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "primaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Refunded"
+                    }
+                  ]
+                }
+              ],
+              "secondaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order date:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Mar 05, 2031"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order total:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "US $0.00"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order number:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "00-00000-00002"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "_type": "MyebayAjaxMerchCardModule",
+              "placementId": "000000",
+              "url": "/example",
+              "isStreaming": false
+            },
+            {
+              "_type": "PurchaseActivityCard",
+              "heading": {
+                "_type": "TextualDisplay",
+                "textSpans": [
+                  {
+                    "_type": "TextSpan",
+                    "text": "Example Cable"
+                  }
+                ]
+              },
+              "itemCards": [
+                {
+                  "_type": "ItemCard",
+                  "listingId": "100000000003",
+                  "title": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      null,
+                      {
+                        "_type": "TextSpan",
+                        "text": "Example Cable"
+                      }
+                    ]
+                  },
+                  "additionalPrice": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      {
+                        "_type": "TextSpan",
+                        "text": "US $5.25"
+                      }
+                    ],
+                    "value": {
+                      "value": 5.25,
+                      "currency": "USD"
+                    }
+                  },
+                  "__myb": {
+                    "orderId": "00-00000-00003",
+                    "addEditNote": {
+                      "_type": "TextualDisplay",
+                      "textSpans": [
+                        null
+                      ]
+                    },
+                    "sellerInfo": [
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "Sold by: "
+                          }
+                        ]
+                      },
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "example_seller_c"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "primaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Canceled"
+                    }
+                  ]
+                }
+              ],
+              "secondaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order date:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Feb 28, 2031"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order total:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "US $12.50"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order number:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "00-00000-00003"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "_type": "PurchaseActivityCard",
+              "heading": {
+                "_type": "TextualDisplay",
+                "textSpans": [
+                  {
+                    "_type": "TextSpan",
+                    "text": "Example Adapter"
+                  }
+                ]
+              },
+              "itemCards": [
+                {
+                  "_type": "ItemCard",
+                  "listingId": "100000000004",
+                  "title": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      null,
+                      {
+                        "_type": "TextSpan",
+                        "text": "Example Adapter"
+                      }
+                    ]
+                  },
+                  "additionalPrice": {
+                    "_type": "TextualDisplay",
+                    "textSpans": [
+                      {
+                        "_type": "TextSpan",
+                        "text": "US $7.25"
+                      }
+                    ],
+                    "value": {
+                      "value": 7.25,
+                      "currency": "USD"
+                    }
+                  },
+                  "__myb": {
+                    "orderId": "00-00000-00003",
+                    "addEditNote": {
+                      "_type": "TextualDisplay",
+                      "textSpans": [
+                        null
+                      ]
+                    },
+                    "sellerInfo": [
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "Sold by: "
+                          }
+                        ]
+                      },
+                      {
+                        "_type": "TextualDisplay",
+                        "textSpans": [
+                          {
+                            "_type": "TextSpan",
+                            "text": "example_seller_c"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "primaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Canceled"
+                    }
+                  ]
+                }
+              ],
+              "secondaryMessage": [
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order date:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Feb 28, 2031"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order total:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "US $12.50"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "Order number:"
+                    }
+                  ]
+                },
+                {
+                  "_type": "TextualDisplay",
+                  "textSpans": [
+                    {
+                      "_type": "TextSpan",
+                      "text": "00-00000-00003"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "BOTTOM": []
+  }
+}

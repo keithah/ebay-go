@@ -1,0 +1,32 @@
+{
+  "isSignin": true,
+  "locality": {},
+  "configs": {},
+  "CSRFtokens": {},
+  "appmeta": {},
+  "modules": {
+    "pageType": "purchase",
+    "LEFT": [],
+    "TOP": [],
+    "RIVER": [
+      {
+        "_type": "ModulePosition",
+        "region": "RIVER",
+        "moduleLocator": "ALL_TRANSACTIONS",
+        "data": {
+          "_type": "Module",
+          "pagination": {
+            "next": {
+              "_type": "Action",
+              "text": "Next"
+            },
+            "pages": [],
+            "itemsPerPage": null
+          },
+          "items": []
+        }
+      }
+    ],
+    "BOTTOM": []
+  }
+}
