@@ -75,6 +75,18 @@ Match these with `errors.Is`:
 Any other HTTP status is an `*APIError`. Errors never contain cookie values or
 response bodies.
 
+## Not verified
+
+The client has been checked against a US account on ebay.com in English, with
+orders paid in US dollars.
+
+- **Other eBay sites**, such as ebay.co.uk and ebay.de, and other languages are
+  untested. The client only uses ebay.com addresses and cookies by default.
+- **Orders paid in other currencies** have not been verified with a real
+  charge. Amounts such as `EUR 12.34` and `C $12.34` are parsed, but this is
+  tested almost entirely with made-up data. Compare the amounts with the order
+  page before you rely on them.
+
 ## Caveats
 
 This is an unofficial client and is not affiliated with eBay. The endpoints can
