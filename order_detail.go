@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -138,7 +140,7 @@ func pageState(body []byte) (map[string]json.RawMessage, error) {
 	loc := statePattern.FindIndex(body)
 	if loc == nil {
 		switch {
-		case bytes.Contains(body, []byte(captchaPath)):
+		case bytes.Contains(body, []byte(botCheckPath)):
 			return nil, ErrCaptcha
 		case bytes.Contains(body, []byte("pages.ebay.com/limitexceeded")):
 			return nil, ErrDailyLimit
@@ -240,8 +242,9 @@ func (o *OrderDetail) readNotes(modules map[string]json.RawMessage) {
 // readAmounts reads the payment summary and checks that it adds up, which
 // catches a renamed or unknown row that would otherwise count as zero.
 func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
-	var hasSubtotal, hasTotal bool
-	var shippingDiscount float64
+	var hasSubtotal, hasTotal, hasShipping, hasTax bool
+	var shippingDiscount, otherCharges float64
+	renamed := false
 	for _, section := range append(slices.Clone(payment.PaymentLineItems), payment.OrderTotal) {
 		for _, row := range section.DataItems {
 			label := row.label()
@@ -260,9 +263,9 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 				}
 				label = "discount"
 			case slices.Contains(shippingRowLabels, label):
-				dst = &o.Shipping
+				dst, hasShipping = &o.Shipping, true
 			case slices.Contains(taxRowLabels, label):
-				dst = &o.Tax
+				dst, hasTax = &o.Tax, true
 			case label == "amount paid":
 				dst = &o.AmountPaid
 			case label == "total refunded":
@@ -273,6 +276,10 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 				}
 				dst, hasTotal = &o.OrderTotal, true
 			default:
+				if amount, _, ok := parseAmount(row.value()); ok {
+					otherCharges = roundCents(otherCharges + amount)
+					renamed = renamed || (amount > 0 && (strings.Contains(label, "tax") || strings.Contains(label, "shipping")))
+				}
 				continue
 			}
 			amount, err := o.amount(row.value(), label)
@@ -300,7 +307,14 @@ func (o *OrderDetail) readAmounts(payment paymentInfoModule) error {
 	if o.Canceled && o.Charged() == 0 && o.TotalRefunded == 0 {
 		return nil
 	}
-	if !sameAmount(o.ItemsSubtotal-o.Discount+o.Shipping+o.Tax, o.Charged()) {
+	if sum := o.ItemsSubtotal - o.Discount + o.Shipping + o.Tax; !sameAmount(sum, o.Charged()) {
+		// If shipping or tax is missing and the charge is higher than the known
+		// rows, eBay probably renamed or moved that row. Otherwise the order has
+		// a row of its own, such as a credit or an import charge.
+		isFee := !renamed && sameAmount(sum+otherCharges, o.Charged())
+		if o.Charged() > sum && (!hasShipping || !hasTax) && !isFee {
+			return unexpected("order has a charge that its known rows do not explain")
+		}
 		return unsupported("order amounts do not add up to the amount charged")
 	}
 	return nil
@@ -395,6 +409,9 @@ func (o *OrderDetail) lineItem(card orderItemCard) (asTotal, asUnit LineItem, er
 func (o *OrderDetail) amount(text, what string) (float64, error) {
 	amount, currency, ok := parseAmount(text)
 	if !ok {
+		if isForeignAmount(text) {
+			return 0, unsupported("order has amounts in an unknown foreign format")
+		}
 		return 0, unexpected("order has an unreadable " + what)
 	}
 	if o.Currency == "" {
@@ -431,6 +448,22 @@ func rowText(sections []dataSection, label string) string {
 		}
 	}
 	return ""
+}
+
+// isForeignAmount reports whether text is a number with a currency mark other
+// than the US dollar's, such as "1.234,56 €".
+func isForeignAmount(text string) bool {
+	text, _, _ = strings.Cut(text, "(")
+	hasDigit := false
+	mark := strings.Map(func(r rune) rune {
+		hasDigit = hasDigit || unicode.IsDigit(r)
+		if unicode.IsLetter(r) || (unicode.Is(unicode.Sc, r) && r != '$') {
+			return r
+		}
+		return -1
+	}, text)
+	n := utf8.RuneCountInString(mark)
+	return hasDigit && n > 0 && n <= 4 && mark != "US" && mark != "USD"
 }
 
 // parseAmount is parseMoney plus a leading minus sign and the word "Free",

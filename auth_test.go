@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -165,5 +166,42 @@ func TestSaveCookiesFollowsSymlink(t *testing.T) {
 	}
 	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("link was replaced: %v", err)
+	}
+}
+
+// Whichever of the two finishes last, the new sign-in must be what is left.
+func TestSignInSavedDuringCookieUpdateSurvives(t *testing.T) {
+	if !canLock {
+		t.Skip("cookie files are not locked on this platform")
+	}
+	signIn := []Cookie{{Name: "s", Value: "new-fake", Domain: ".ebay.com", Path: "/"}}
+	for i := range 200 {
+		c := newTestClient(t, func(http.ResponseWriter, *http.Request) {})
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			c.saveCookieUpdates([]*http.Cookie{{Name: "s", Value: "old-rotated", Domain: ".ebay.com", Path: "/"}}, wwwHost, listPath, 0)
+		})
+		wg.Go(func() {
+			if err := SaveCookies(c.cookieFile, signIn); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Wait()
+		if saved, err := LoadCookies(c.cookieFile); err != nil || len(saved) != 1 || saved[0] != signIn[0] {
+			t.Fatalf("round %d: the new sign-in was lost (%v)", i, err)
+		}
+	}
+}
+
+func TestLockDirGivesUp(t *testing.T) {
+	if !canLock {
+		t.Skip("cookie files are not locked on this platform")
+	}
+	dir := t.TempDir()
+	defer lockDir(dir)()
+	start := time.Now()
+	lockDir(dir)()
+	if d := time.Since(start); d < lockTimeout || d > lockTimeout+5*time.Second {
+		t.Errorf("waited %v for a held lock, want about %v", d, lockTimeout)
 	}
 }

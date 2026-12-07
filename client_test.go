@@ -130,6 +130,8 @@ func TestResponseErrors(t *testing.T) {
 		{"captcha redirect", redirect("https://www.ebay.com/splashui/captcha?ru=https%3A%2F%2Fsignin.ebay.com"), ErrCaptcha},
 		{"other bot check redirect", redirect("https://www.ebay.com/splashui/challenge"), ErrCaptcha},
 		{"captcha page", reply(200, `<html><form action="/splashui/captcha"></form></html>`), ErrCaptcha},
+		{"other bot check page", reply(200, `<html><a href="/splashui/challenge">x</a></html>`), ErrCaptcha},
+		{"other bot check page with 400", reply(400, `<html><a href="/splashui/challenge">x</a></html>`), ErrCaptcha},
 		{"captcha page with 403", reply(403, `<html><form action="/splashui/captcha"></form></html>`), ErrCaptcha},
 		{"limitexceeded redirect", redirect("https://pages.ebay.com/limitexceeded.html"), ErrDailyLimit},
 		{"429", reply(429, ""), ErrRateLimited},
@@ -453,6 +455,10 @@ func TestParseMoney(t *testing.T) {
 		{"AU $10.50", 10.5, "AUD", true},
 		{"GBP 7.00", 7, "GBP", true},
 		{"£7.00", 7, "GBP", true},
+		{"HK $1,250.75", 1250.75, "HKD", true},
+		{"NZ $10.50", 10.5, "NZD", true},
+		{"S $10.50", 10.5, "SGD", true},
+		{"MX $10.50", 10.5, "MXN", true},
 		{"EUR 1.234,56", 0, "", false},
 		{"12.00", 0, "", false},
 		{"", 0, "", false},
@@ -479,7 +485,7 @@ func TestUnknownEntryWithoutOrdersIsEmptyPage(t *testing.T) {
 // One odd total must not make the rest of the purchase history unreadable.
 func TestUnreadableListTotalIsLeftEmpty(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(strings.ReplaceAll(string(fixture(t, "list_page.json")), "US $1,250.75", "HK $1,250.75")))
+		_, _ = w.Write([]byte(strings.ReplaceAll(string(fixture(t, "list_page.json")), "US $1,250.75", "1.250,75 €")))
 	})
 	page, err := c.ListOrders(context.Background(), ListOptions{})
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -197,7 +198,8 @@ func classifyResponse(resp *http.Response, body []byte) error {
 		return ErrAuthRequired
 	}
 	if resp.StatusCode != http.StatusOK {
-		if bytes.Contains(body, []byte(captchaPath)) {
+		// An ordinary not-found page may link to another page under botCheckPath.
+		if resp.StatusCode != http.StatusNotFound && bytes.Contains(body, []byte(botCheckPath)) {
 			return ErrCaptcha
 		}
 		return &APIError{StatusCode: resp.StatusCode}
@@ -205,7 +207,8 @@ func classifyResponse(resp *http.Response, body []byte) error {
 	return nil
 }
 
-const captchaPath = "/splashui/captcha"
+// botCheckPath is the start of the path of eBay's CAPTCHA and similar pages.
+const botCheckPath = "/splashui/"
 
 // classifyRedirect looks only at the target's host and path. The query often
 // carries a return URL that names other eBay pages.
@@ -216,7 +219,7 @@ func classifyRedirect(resp *http.Response) error {
 	}
 	host, path := strings.ToLower(loc.Hostname()), strings.ToLower(loc.Path)
 	switch {
-	case strings.HasPrefix(path, "/splashui/"):
+	case strings.HasPrefix(path, botCheckPath):
 		return ErrCaptcha
 	case strings.HasPrefix(path, "/limitexceeded"):
 		return ErrDailyLimit
@@ -244,6 +247,10 @@ func isAuthRequiredJSON(body []byte) bool {
 func (c *Client) saveCookieUpdates(updates []*http.Cookie, host, path string, session int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// No other process may save a sign-in between the comparison and the write.
+	if len(updates) > 0 {
+		defer lockDir(filepath.Dir(resolvePath(c.cookieFile)))()
+	}
 	current, err := LoadCookies(c.cookieFile)
 	if err == nil && !slices.Equal(current, c.onFile) {
 		c.cookies, c.onFile = current, current
@@ -259,7 +266,7 @@ func (c *Client) saveCookieUpdates(updates []*http.Cookie, host, path string, se
 	if !changed || err != nil {
 		return
 	}
-	if err := SaveCookies(c.cookieFile, merged); err != nil {
+	if err := writeCookies(c.cookieFile, merged); err != nil {
 		c.logger.Warn("Could not save updated eBay cookies", "error", err)
 		return
 	}

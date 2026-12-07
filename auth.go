@@ -60,19 +60,35 @@ func SaveCookies(path string, cookies []Cookie) error {
 	if len(cookies) == 0 {
 		return ErrEmptyCookieFile
 	}
+	dir := filepath.Dir(resolvePath(path))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create cookie dir: %w", err)
+	}
+	defer lockDir(dir)()
+	return writeCookies(path, cookies)
+}
+
+// resolvePath follows symbolic links. A path that does not exist stays as is.
+func resolvePath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return path
+}
+
+// writeCookies is SaveCookies for callers that hold the lock on the directory,
+// which must exist.
+func writeCookies(path string, cookies []Cookie) error {
+	if len(cookies) == 0 {
+		return ErrEmptyCookieFile
+	}
 	data, err := json.MarshalIndent(cookies, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode cookies: %w", err)
 	}
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create cookie dir: %w", err)
-	}
+	path = resolvePath(path)
 	// os.CreateTemp creates the file with mode 0600.
-	tmp, err := os.CreateTemp(dir, ".cookies-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".cookies-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary cookie file: %w", err)
 	}

@@ -26,8 +26,8 @@ var (
 	ErrOrderNotFound = errors.New("ebay: order not found")
 
 	// ErrUnsupportedOrder means the order page was readable but its amounts do
-	// not add up or mix currencies, for example because of a payment row that
-	// this package does not know. If it affects every order, the page changed.
+	// not add up, mix currencies or use an unknown foreign format, for example
+	// because of a payment row that this package does not know.
 	ErrUnsupportedOrder = errors.New("ebay: unsupported order")
 
 	// ErrUnexpectedResponse means eBay answered successfully but the content

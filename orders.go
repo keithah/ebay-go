@@ -233,7 +233,7 @@ func (n textNode) String() string {
 func parseListPage(body []byte) (ListPage, error) {
 	var resp listResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
-		if bytes.Contains(body, []byte(captchaPath)) {
+		if bytes.Contains(body, []byte(botCheckPath)) {
 			return ListPage{}, ErrCaptcha
 		}
 		// The decoder's error can quote response content, so it is not wrapped.
@@ -344,7 +344,8 @@ func sellerName(nodes []textNode) string {
 var moneyPattern = regexp.MustCompile(`^([A-Z]{0,3}) ?([$£€]?) ?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?:$|[^\d.,])`)
 
 var currencyByPrefix = map[string]string{
-	"$": "USD", "US$": "USD", "C$": "CAD", "CA$": "CAD", "AU$": "AUD", "£": "GBP", "€": "EUR",
+	"$": "USD", "US$": "USD", "C$": "CAD", "CA$": "CAD", "AU$": "AUD", "HK$": "HKD", "NZ$": "NZD", "S$": "SGD", "SG$": "SGD",
+	"MX$": "MXN", "£": "GBP", "€": "EUR",
 }
 
 func parseMoney(s string) (amount float64, currency string, ok bool) {
